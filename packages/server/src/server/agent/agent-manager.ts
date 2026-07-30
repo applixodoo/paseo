@@ -4716,6 +4716,23 @@ export class AgentManager {
       const defaultModelId = await this.resolveDefaultModelId(normalized);
       if (defaultModelId) {
         normalized.model = defaultModelId;
+        /* dsh-patch: default-thinking (getpaseo/paseo#1907) */
+        if (!normalized.thinkingOptionId) {
+          try {
+            const catalog = await this.clients.get(normalized.provider)?.fetchCatalog({
+              scope: "workspace",
+              cwd: normalized.cwd,
+              force: false,
+            });
+            const model = catalog?.models.find((entry) => entry.id === defaultModelId);
+            const thinkingOptions = model?.thinkingOptions ?? [];
+            normalized.thinkingOptionId =
+              model?.defaultThinkingOptionId ??
+              thinkingOptions.find((option) => option.isDefault)?.id;
+          } catch {
+            /* Catalog unavailable — keep upstream behavior (thinking unset). */
+          }
+        }
       }
     }
 
