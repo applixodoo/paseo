@@ -954,6 +954,74 @@ test("normalizeConfig injects the provider default model when omitted", async ()
   expect(snapshot.config.modeId).toBe("auto-review");
 });
 
+class DefaultThinkingClient extends TestAgentClient {
+  override async fetchCatalog() {
+    return {
+      models: [
+        {
+          provider: "codex",
+          id: "gpt-5.4",
+          label: "GPT-5.4",
+          isDefault: true,
+          defaultThinkingOptionId: "high",
+          thinkingOptions: [
+            { id: "low", label: "Low" },
+            { id: "high", label: "High", isDefault: true },
+          ],
+        },
+      ],
+      modes: [],
+    };
+  }
+}
+
+test("normalizeConfig pairs the auto-filled default model with its default thinking option", async () => {
+  const workdir = mkdtempSync(join(tmpdir(), "agent-manager-default-thinking-test-"));
+  const manager = new AgentManager({
+    clients: {
+      codex: new DefaultThinkingClient(),
+    },
+    logger,
+    idFactory: () => "00000000-0000-4000-8000-000000000112",
+  });
+
+  const snapshot = await manager.createAgent(
+    {
+      provider: "codex",
+      cwd: workdir,
+    },
+    undefined,
+    { workspaceId: undefined },
+  );
+
+  expect(snapshot.config.model).toBe("gpt-5.4");
+  expect(snapshot.config.thinkingOptionId).toBe("high");
+});
+
+test("normalizeConfig keeps explicit thinking while auto-filling the default model", async () => {
+  const workdir = mkdtempSync(join(tmpdir(), "agent-manager-explicit-thinking-test-"));
+  const manager = new AgentManager({
+    clients: {
+      codex: new DefaultThinkingClient(),
+    },
+    logger,
+    idFactory: () => "00000000-0000-4000-8000-000000000113",
+  });
+
+  const snapshot = await manager.createAgent(
+    {
+      provider: "codex",
+      cwd: workdir,
+      thinkingOptionId: "low",
+    },
+    undefined,
+    { workspaceId: undefined },
+  );
+
+  expect(snapshot.config.model).toBe("gpt-5.4");
+  expect(snapshot.config.thinkingOptionId).toBe("low");
+});
+
 test("normalizeConfig injects Claude's automatic approval default when omitted", async () => {
   const workdir = mkdtempSync(join(tmpdir(), "agent-manager-claude-default-test-"));
   const manager = new AgentManager({
