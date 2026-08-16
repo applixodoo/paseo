@@ -8,7 +8,7 @@ const PROFILES: readonly TerminalProfile[] = [
 ];
 
 interface RecordedLaunch {
-  action: "draft" | "terminal" | "browser" | "profile";
+  action: "draft" | "terminal" | "browser" | "changes" | "files" | "pull_request" | "profile";
   profile?: TerminalProfileInput;
 }
 
@@ -18,6 +18,9 @@ function recordingHandlers() {
     createDraft: () => launches.push({ action: "draft" }),
     createTerminal: () => launches.push({ action: "terminal" }),
     createBrowser: () => launches.push({ action: "browser" }),
+    openChanges: () => launches.push({ action: "changes" }),
+    openFiles: () => launches.push({ action: "files" }),
+    openPullRequest: () => launches.push({ action: "pull_request" }),
     createTerminalWithProfile: (profile) => launches.push({ action: "profile", profile }),
   };
   return { launches, handlers };
@@ -46,7 +49,21 @@ describe("runPinnedTabTarget", () => {
     const { launches, handlers } = recordingHandlers();
     runPinnedTabTarget({ kind: "profile", profileId: "claude" }, PROFILES, handlers);
     expect(launches).toEqual([
-      { action: "profile", profile: { name: "Claude Code", command: "claude" } },
+      { action: "profile", profile: { name: "Claude Code", command: "claude", args: [] } },
+    ]);
+  });
+
+  it("launches a prompt-taking profile bare, never with the sentinel as a literal argument", () => {
+    const { launches, handlers } = recordingHandlers();
+    runPinnedTabTarget(
+      { kind: "profile", profileId: "codex" },
+      [{ id: "codex", name: "Codex", command: "codex", args: ["--yolo", "{{{prompt}}}"] }],
+      handlers,
+    );
+    // A pin has nowhere to type, so the prompt-only arg drops instead of
+    // reaching the CLI as the literal text `{{{prompt}}}`.
+    expect(launches).toEqual([
+      { action: "profile", profile: { name: "Codex", command: "codex", args: ["--yolo"] } },
     ]);
   });
 
